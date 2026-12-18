@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Regina Property Tracker — Deal Finder</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { font-family: 'Inter', sans-serif; }
+        .deal-badge { @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium; }
+        .badge-price-cut { @apply bg-red-100 text-red-800; }
+        .badge-underpriced { @apply bg-green-100 text-green-800; }
+        .badge-flip { @apply bg-purple-100 text-purple-800; }
+        .badge-self-fin { @apply bg-blue-100 text-blue-800; }
+        .listing-card { transition: transform 0.2s, box-shadow 0.2s; }
+        .listing-card:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1); }
+        .price { @apply text-2xl font-bold text-gray-900; }
+        .address { @apply text-lg font-medium text-gray-700; }
+        .neighborhood { @apply text-sm text-gray-500; }
+        .reason-tag { @apply inline-flex items-center px-2 py-1 rounded text-xs font-medium mr-1 mb-1; }
+        .reason-price-cut { @apply bg-red-50 text-red-700 border border-red-200; }
+        .reason-underpriced { @apply bg-green-50 text-green-700 border border-green-200; }
+        .reason-flip { @apply bg-purple-50 text-purple-700 border border-purple-200; }
+        .reason-self-fin { @apply bg-blue-50 text-blue-700 border border-blue-200; }
+        .reason-house-hack { @apply bg-orange-50 text-orange-700 border border-orange-200; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center space-x-4">
+                    <div class="flex items-center space-x-2">
+                        <svg class="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                        <h1 class="text-2xl font-bold text-gray-900">Regina Property Tracker</h1>
+                    </div>
+                    <span class="px-3 py-1 bg-blue-100 text-blue-800 text-sm font-medium rounded-full">Deal Finder</span>
+                </div>
+                <div class="flex items-center space-x-4 text-sm text-gray-500">
+                    <span id="last-updated" class="hidden sm:inline"></span>
+                    <span id="listing-count"></span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Filters -->
+        <div class="px-4 sm:px-6 lg:px-8 py-4 border-b border-gray-200 bg-gray-50">
+            <div class="max-w-7xl mx-auto flex flex-wrap items-center gap-4">
+                <div class="flex flex-wrap gap-2">
+                    <button id="filter-all" class="filter-btn active" data-filter="all">All</button>
+                    <button id="filter-price-cut" class="filter-btn" data-filter="price-cut">Price Cuts</button>
+                    <button id="filter-underpriced" class="filter-btn" data-filter="underpriced">Below Neighbourhood</button>
+                    <button id="filter-flip" class="filter-btn" data-filter="flip">Flip Potential</button>
+                    <button id="filter-self-fin" class="filter-btn" data-filter="self-fin">Self-Financing</button>
+                </div>
+                <div class="ml-auto flex items-center gap-3">
+                    <select id="price-filter" class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="">All Prices</option>
+                        <option value="0-300000">Under $300K</option>
+                        <option value="300000-500000">$300K - $500K</option>
+                        <option value="500000-800000">$500K - $800K</option>
+                        <option value="800000-1000000">$800K - $1M</option>
+                        <option value="1000000">$1M+</option>
+                    </select>
+                    <select id="neighborhood-filter" class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="">All Neighbourhoods</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Stats Bar -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                <p class="text-3xl font-bold text-gray-900" id="stat-total">0</p>
+                <p class="text-sm text-gray-500 mt-1">Active Listings</p>
+            </div>
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                <p class="text-3xl font-bold text-red-600" id="stat-price-cuts">0</p>
+                <p class="text-sm text-gray-500 mt-1">Price Cuts</p>
+            </div>
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                <p class="text-3xl font-bold text-green-600" id="stat-underpriced">0</p>
+                <p class="text-sm text-gray-500 mt-1">Below Neighbourhood</p>
+            </div>
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                <p class="text-3xl font-bold text-purple-600" id="stat-flip">0</p>
+                <p class="text-sm text-gray-500 mt-1">Flip Potential</p>
+            </div>
+        </div>
+
+        <!-- Listings Grid -->
+        <div id="listings-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            <!-- Listings will be rendered here -->
+        </div>
+
+        <!-- No Results Message -->
+        <div id="no-results" class="hidden text-center py-12">
+            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+            <h3 class="mt-2 text-lg font-medium text-gray-900">No listings found</h3>
+            <p class="mt-1 text-gray-500">Try adjusting your filters</p>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-gray-200 mt-16">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-900 mb-4">About This Tracker</h3>
+                    <p class="text-gray-600 text-sm leading-relaxed">
+                        This tracker monitors Regina, SK real estate listings from zolo.ca and remax.ca, 
+                        identifying genuinely underpriced properties and price reductions. 
+                        Data is refreshed daily at 8:15 AM CST.
+                    </p>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-900 mb-4">Deal Criteria</h3>
+                    <ul class="text-sm text-gray-600 space-y-2">
+                        <li class="flex items-center"><span class="reason-price-cut mr-2">●</span> Price cut ≥5% or $25K</li>
+                        <li class="flex items-center"><span class="reason-underpriced mr-2">●</span> ≥5% below neighbourhood average</li>
+                        <li class="flex items-center"><span class="reason-flip mr-2">●</span> Flip margin ≥12%</li>
+                        <li class="flex items-center"><span class="reason-self-fin mr-2">●</span> Self-financing (rent ≥ PITI)</li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-900 mb-4">Data Sources</h3>
+                    <ul class="text-sm text-gray-600 space-y-2">
+                        <li>zolo.ca (MLS feed + detail pages)</li>
+                        <li>remax.ca (SQ FT enrichment)</li>
+                        <li>SRA/CREA stats (market context)</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="mt-8 pt-8 border-t border-gray-200 text-center text-sm text-gray-500">
+                <p>Data sourced from zolo.ca & remax.ca • Updated daily • 
+                   <a href="https://github.com/hermiona269/regina-property-tracker" target="_blank" class="text-blue-600 hover:underline">View source on GitHub</a>
+                </p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Load listings data
+        let allListings = [];
+        let currentFilter = 'all';
+        let currentPriceFilter = '';
+        let currentNeighborhoodFilter = '';
+
+        async function loadListings() {
+            try {
+                const response = await fetch('listings_for_site.json');
+                const data = await response.json();
+                allListings = data;
+                populateFilters(data);
+                renderListings(data);
+                updateStats(data);
+            } catch (error) {
+                console.error('Error loading listings:', error);
+                document.getElementById('listings-grid').innerHTML = 
+                    '<div class="col-span-full text-center py-12 text-red-600">Error loading listings</div>';
+            }
+        }
+
+        function populateFilters(listings) {
+            // Populate neighborhood filter
+            const neighborhoods = [...new Set(listings.map(l => l.neighborhood).filter(Boolean))].sort();
+            const neighborhoodSelect = document.getElementById('neighborhood-filter');
+            neighborhoods.forEach(n => {
+                const option = document.createElement('option');
+                option.value = n;
+                option.textContent = n;
+                neighborhoodSelect.appendChild(option);
+            });
+        }
+
+        function updateStats(listings) {
+            const total = listings.length;
+            const priceCuts = listings.filter(l => l.reasons.some(r => r.includes('Price cut'))).length;
+            const underpriced = listings.filter(l => l.reasons.some(r => r.includes('below neighbourhood'))).length;
+            const flip = listings.filter(l => l.reasons.some(r => r.includes('Flip margin'))).length;
+
+            document.getElementById('stat-total').textContent = total.toLocaleString();
+            document.getElementById('stat-price-cuts').textContent = priceCuts;
+            document.getElementById('stat-underpriced').textContent = underpriced;
+            document.getElementById('stat-flip').textContent = flip;
+            document.getElementById('listing-count').textContent = `${listings.length} listings`;
+            
+            const now = new Date();
+            document.getElementById('last-updated').textContent = `Updated ${now.toLocaleDateString()} ${now.toLocaleTimeString()}`;
+        }
+
+        function getReasonClass(reason) {
+            if (reason.includes('Price cut')) return 'reason-price-cut';
+            if (reason.includes('below neighbourhood')) return 'reason-underpriced';
+            if (reason.includes('Flip margin')) return 'reason-flip';
+            if (reason.includes('Self-financing')) return 'reason-self-fin';
+            if (reason.includes('House-hack')) return 'reason-house-hack';
+            return 'bg-gray-100 text-gray-700 border border-gray-200';
+        }
+
+        function renderListings(listings) {
+            const grid = document.getElementById('listings-grid');
+            const noResults = document.getElementById('no-results');
+
+            if (listings.length === 0) {
+                grid.innerHTML = '';
+                noResults.classList.remove('hidden');
+                return;
+            }
+
+            noResults.classList.add('hidden');
+            grid.innerHTML = listings.map(listing => `
+                <article class="listing-card bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-lg transition-all duration-200" data-mls="${listing.mls}">
+                    <div class="relative h-48 bg-gray-100">
+                        ${listing.url ? `<a href="${listing.url}" target="_blank" rel="noopener noreferrer" class="absolute inset-0" aria-label="View ${listing.address} on zolo.ca"></a>` : ''}
+                        <div class="absolute top-3 left-3 flex flex-wrap gap-1.5">
+                            ${listing.reasons.map(reason => `
+                                <span class="reason-tag ${getReasonClass(reason)}">${reason}</span>
+                            `).join('')}
+                        </div>
+                        ${listing.vs_neigh_pct && listing.vs_neigh_pct <= -5 ? `
+                            <div class="absolute top-3 right-3 bg-green-600 text-white px-2 py-1 rounded text-xs font-medium">
+                                ${Math.abs(listing.vs_neigh_pct).toFixed(1)}% below avg
+                            </div>
+                        ` : ''}
+                    </div>
+                    <div class="p-5">
+                        <a href="${listing.url}" target="_blank" rel="noopener noreferrer" class="block mb-2">
+                            <h3 class="address">${listing.address}</h3>
+                        </a>
+                        <p class="neighborhood mb-3">${listing.neighborhood}${listing.city ? ', ' + listing.city : ''}</p>
+                        <div class="flex items-baseline justify-between mb-3">
+                            <span class="price">${formatPrice(listing.price)}</span>
+                            <span class="text-sm text-gray-500">${listing.beds} bed${listing.beds !== 1 ? 's' : ''} • ${listing.baths} bath${listing.baths !== 1 ? 's' : ''}${listing.sqft ? ` • ${listing.sqft.toLocaleString()} sqft` : ''}</span>
+                        </div>
+                        ${listing.reasons.length > 0 ? `
+                            <div class="flex flex-wrap gap-1.5 mb-3">
+                                ${listing.reasons.map(reason => `
+                                    <span class="reason-tag ${getReasonClass(reason)}">${reason}</span>
+                                `).join('')}
+                            </div>
+                        ` : ''}
+                        ${listing.description ? `
+                            <p class="text-sm text-gray-500 mb-3 line-clamp-2">${listing.description}</p>
+                        ` : ''}
+                        <div class="flex items-center justify-between pt-3 border-t border-gray-100">
+                            <span class="text-xs text-gray-500">MLS: ${listing.mls}</span>
+                            ${listing.url ? `
+                                <a href="${listing.url}" target="_blank" rel="noopener noreferrer" class="text-xs text-blue-600 hover:text-blue-800 font-medium">
+                                    View on zolo.ca →
+                                </a>
+                            ` : ''}
+                        </div>
+                    </div>
+                </article>
+            `).join('');
+
+            // Update filter counts
+            updateFilterCounts(listings);
+        }
+
+        function formatPrice(price) {
+            if (!price) return 'N/A';
+            return '$' + price.toLocaleString();
+        }
+
+        function getReasonClass(reason) {
+            if (reason.includes('Price cut')) return 'reason-price-cut';
+            if (reason.includes('below neighbourhood')) return 'reason-underpriced';
+            if (reason.includes('Flip margin')) return 'reason-flip';
+            if (reason.includes('Self-financing')) return 'reason-self-fin';
+            if (reason.includes('House-hack')) return 'reason-house-hack';
+            return 'bg-gray-100 text-gray-700 border border-gray-200';
+        }
+
+        function updateFilterCounts(listings) {
+            const counts = {
+                'price-cut': listings.filter(l => l.reasons.some(r => r.includes('Price cut'))).length,
+                'underpriced': listings.filter(l => l.reasons.some(r => r.includes('below neighbourhood'))).length,
+                'flip': listings.filter(l => l.reasons.some(r => r.includes('Flip margin'))).length,
+                'self-fin': listings.filter(l => l.reasons.some(r => r.includes('Self-financing'))).length,
+            };
+            document.getElementById('filter-price-cut').innerHTML = `Price Cuts <span class="ml-1 px-1.5 py-0.5 bg-red-100 text-red-700 text-xs rounded">${counts['price-cut']}</span>`;
+            document.getElementById('filter-underpriced').innerHTML = `Below Neighbourhood <span class="ml-1 px-1.5 py-0.5 bg-green-100 text-green-700 text-xs rounded">${counts['underpriced']}</span>`;
+            document.getElementById('filter-flip').innerHTML = `Flip Potential <span class="ml-1 px-1.5 py-0.5 bg-purple-100 text-purple-700 text-xs rounded">${counts['flip']}</span>`;
+            document.getElementById('filter-self-fin').innerHTML = `Self-Financing <span class="ml-1 px-1.5 py-0.5 bg-blue-100 text-blue-700 text-xs rounded">${counts['self-fin']}</span>`;
+        }
+
+        function filterListings() {
+            let filtered = allListings;
+
+            // Filter by deal type
+            if (currentFilter !== 'all') {
+                filtered = filtered.filter(l => l.reasons.some(r => {
+                    if (currentFilter === 'price-cut') return r.includes('Price cut');
+                    if (currentFilter === 'underpriced') return r.includes('below neighbourhood');
+                    if (currentFilter === 'flip') return r.includes('Flip margin');
+                    if (currentFilter === 'self-fin') return r.includes('Self-financing');
+                    return false;
+                }));
+            }
+
+            // Filter by price
+            if (currentPriceFilter) {
+                const [min, max] = currentPriceFilter.split('-').map(Number);
+                filtered = filtered.filter(l => {
+                    const price = l.price || 0;
+                    if (max) return price >= min && price <= max;
+                    return price >= min;
+                });
+            }
+
+            // Filter by neighborhood
+            if (currentNeighborhoodFilter) {
+                filtered = filtered.filter(l => l.neighborhood === currentNeighborhoodFilter);
+            }
+
+            renderListings(filtered);
+        }
+
+        // Event listeners
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentFilter = btn.dataset.filter;
+                filterListings();
+            });
+        });
+
+        document.getElementById('price-filter').addEventListener('change', (e) => {
+            currentPriceFilter = e.target.value;
+            filterListings();
+        });
+
+        document.getElementById('neighborhood-filter').addEventListener('change', (e) => {
+            currentNeighborhoodFilter = e.target.value;
+            filterListings();
+        });
+
+        // Initialize
+        loadListings();
+    </script>
+</body>
+</html>
